@@ -1,7 +1,7 @@
 import { DialogButton, Focusable } from '@decky/ui'
 import { useEffect, useState } from 'react'
 import useTranslations from '../../hooks/useTranslations'
-import { getResolver } from '../../actions/audio'
+import { getAudioUrl } from '../../actions/audio'
 import { YouTubeVideoPreview } from '../../../types/YouTube'
 import { FaCheck } from 'react-icons/fa'
 import Spinner from '../spinner'
@@ -19,64 +19,60 @@ export default function AudioPlayer({
   volume: number
   handlePlay: (startPlaying: boolean) => void
   selected: boolean
-  selectNewAudio: (audio: {
-    title: string
-    videoId: string
-    audioUrl: string
-  }) => Promise<void>
+  selectNewAudio: (audio: { title: string; videoId: string }) => Promise<void>
 }) {
   const t = useTranslations()
-  // If the URL is defined already, we don't need to load anything here.
-  const [loading, setLoading] = useState(video.url === undefined)
-  const [downloading, setDownloading] = useState(false)
-  const [audioUrl, setAudio] = useState<string | undefined>()
-  const { settings, isLoading: settingsLoading } = useSettings()
+  const { settings } = useSettings()
+  // The audio is only looked up when you press Play, so results show up fast.
+  const [audioUrl, setAudioUrl] = useState<string | undefined>(video.url)
+  const [loading, setLoading] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
+  const [selecting, setSelecting] = useState(false)
 
-  const audioPlayer = useAudioPlayer(audioUrl)
+  const audioPlayer = useAudioPlayer(audioUrl, { fade: settings.fadeMusic })
 
   useEffect(() => {
-    async function getData() {
-      const resolver = getResolver(settings.useYtDlp)
+    audioPlayer.setVolume(volume)
+  }, [volume])
+
+  useEffect(() => {
+    let ignore = false
+    async function load() {
       setLoading(true)
-      const res = await resolver.getAudioUrlFromVideo(video)
-      setAudio(res)
+      const url = await getAudioUrl(video.id)
       setLoading(false)
+      if (url?.length) {
+        // Plays once it has buffered, if Play is still pressed by then.
+        setAudioUrl(url)
+      } else {
+        setUnavailable(true)
+        if (!ignore) handlePlay(false)
+      }
     }
-    if (video.id.length && !settingsLoading) {
-      getData()
+    if (video.isPlaying) {
+      if (!audioUrl && !loading && !unavailable) load()
+      else if (audioPlayer.isReady) audioPlayer.play()
+    } else {
+      audioPlayer.stop()
     }
-  }, [video.id, settingsLoading])
-
-  useEffect(() => {
-    if (audioPlayer.isReady) {
-      audioPlayer.setVolume(volume)
+    return () => {
+      ignore = true
     }
-  }, [audioPlayer.isReady, volume])
-
-  useEffect(() => {
-    if (audioPlayer.isReady) {
-      if (video.isPlaying) audioPlayer.play()
-      else audioPlayer.stop()
-    }
-  }, [video.isPlaying])
+  }, [video.isPlaying, audioPlayer.isReady])
 
   function togglePlay() {
     handlePlay(!video.isPlaying)
   }
 
   async function selectAudio() {
-    if (audioUrl?.length && video.id.length) {
-      setDownloading(true)
-      await selectNewAudio({
-        title: video.title,
-        videoId: video.id,
-        audioUrl: audioUrl
-      })
-      setDownloading(false)
-    }
+    if (!video.id.length) return
+    setSelecting(true)
+    await selectNewAudio({ title: video.title, videoId: video.id })
+    setSelecting(false)
   }
 
-  if (!loading && !audioUrl) return <></>
+  const waiting = loading || (video.isPlaying && !audioPlayer.isReady)
+
   return (
     <div>
       <Focusable
@@ -126,71 +122,60 @@ export default function AudioPlayer({
           {video.title}
         </p>
 
-        {loading || downloading ? (
-          <div
-            style={{
-              height: '85px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            width: '230px'
+          }}
+        >
+          <DialogButton
+            onClick={togglePlay}
+            disabled={unavailable}
+            focusable={!unavailable}
           >
-            {downloading && <div>Downloading...</div>}
-            <Spinner />
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              width: '230px'
-            }}
-          >
+            {unavailable ? (
+              t('unavailable')
+            ) : waiting ? (
+              <Spinner />
+            ) : video.isPlaying ? (
+              t('stop')
+            ) : (
+              t('play')
+            )}
+          </DialogButton>
+          <div style={{ position: 'relative' }}>
             <DialogButton
-              onClick={togglePlay}
-              disabled={loading}
-              focusable={!loading}
+              disabled={selected || selecting}
+              focusable={!selected && !selecting}
+              onClick={selectAudio}
             >
-              {video.isPlaying ? t('stop') : t('play')}
+              {selecting ? <Spinner /> : selected ? t('selected') : t('select')}
             </DialogButton>
-            <div style={{ position: 'relative' }}>
-              <DialogButton
-                disabled={selected || loading}
-                focusable={!selected && !loading}
-                onClick={selectAudio}
+            {selected ? (
+              <div
+                style={{
+                  height: '20px',
+                  width: '20px',
+                  position: 'absolute',
+                  bottom: '-6px',
+                  right: '-6px',
+                  background: '#59bf40',
+                  borderRadius: '50%',
+                  color: 'white',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
               >
-                {selected
-                  ? t('selected')
-                  : settings.downloadAudio
-                    ? t('download')
-                    : t('select')}
-              </DialogButton>
-              {selected ? (
-                <div
-                  style={{
-                    height: '20px',
-                    width: '20px',
-                    position: 'absolute',
-                    bottom: '-6px',
-                    right: '-6px',
-                    background: '#59bf40',
-                    borderRadius: '50%',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <FaCheck />
-                </div>
-              ) : (
-                ''
-              )}
-            </div>
+                <FaCheck />
+              </div>
+            ) : (
+              ''
+            )}
           </div>
-        )}
+        </div>
       </Focusable>
     </div>
   )
