@@ -32,10 +32,15 @@ export default definePlugin(() => {
     }
   )
 
-  const patchedMenu = patchContextMenu(LibraryContextMenu)
+  let patchedMenu: ReturnType<typeof patchContextMenu> | undefined
+  try {
+    patchedMenu = patchContextMenu(LibraryContextMenu)
+  } catch (e) {
+    console.error('[Game Theme Music] Failed to patch context menu', e)
+  }
 
   const AppStateRegistrar =
-    SteamClient.GameSessions.RegisterForAppLifetimeNotifications(
+    SteamClient.GameSessions?.RegisterForAppLifetimeNotifications?.(
       (update: AppState) => {
         const { gamesRunning } = state.getPublicState()
         const setGamesRunning = state.setGamesRunning.bind(state)
@@ -56,7 +61,7 @@ export default definePlugin(() => {
     icon: <GiMusicalNotes />,
     content: <Settings />,
     onDismount() {
-      AppStateRegistrar.unregister()
+      AppStateRegistrar?.unregister()
       routerHook.removePatch('/library/app/:appid', libraryPatch)
       routerHook.removeRoute('/gamethememusic/:appid')
       patchedMenu?.unpatch()
