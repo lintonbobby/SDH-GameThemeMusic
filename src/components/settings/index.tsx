@@ -1,7 +1,7 @@
 import {
   ButtonItem,
   ConfirmModal,
-  DropdownItem,
+  Field,
   Menu,
   MenuItem,
   PanelSection,
@@ -10,21 +10,21 @@ import {
   showContextMenu,
   showModal,
   ShowModalResult,
-  SingleDropdownOption,
   SliderField,
   ToggleField
 } from '@decky/ui'
-import { useMemo } from 'react'
-import { SiCrowdin, SiDiscord, SiGithub, SiKofi } from "react-icons/si";
+import { useEffect, useState } from 'react'
+import { SiCrowdin, SiDiscord, SiGithub, SiKofi } from 'react-icons/si'
 import { useSettings } from '../../hooks/useSettings'
 import useTranslations from '../../hooks/useTranslations'
 import {
   FaDownload,
-  FaUndo,
+  FaMusic,
   FaSave,
+  FaSyncAlt,
+  FaUndo,
   FaVolumeMute,
-  FaVolumeUp,
-  FaYoutube,
+  FaVolumeUp
 } from 'react-icons/fa'
 import {
   clearCache,
@@ -34,35 +34,48 @@ import {
   importCache,
   listCacheBackups
 } from '../../cache/musicCache'
-import useInvidiousInstances from '../../hooks/useInvidiousInstances'
 import { toaster } from '@decky/api'
-import { getResolver } from '../../actions/audio'
+import {
+  downloadAudio,
+  getToolInfo,
+  ToolInfo,
+  updateYtDlp
+} from '../../actions/audio'
 import PanelSocialButton from './socialButton'
+import Spinner from '../spinner'
 
 export default function Index() {
-  const {
-    settings,
-    isLoading: settingsIsLoading,
-    setDefaultMuted,
-    setUseYtDlp,
-    setDownloadAudio,
-    setInvidiousInstance,
-    setVolume
-  } = useSettings()
+  const { settings, setDefaultMuted, setSaveSongs, setFadeMusic, setVolume } =
+    useSettings()
 
   const t = useTranslations()
 
-  const { instances, instancesLoading } = useInvidiousInstances()
-  console.log(instances)
+  const [toolInfo, setToolInfo] = useState<ToolInfo | undefined>()
+  const [updating, setUpdating] = useState(false)
 
-  const instanceOptions = useMemo<SingleDropdownOption[]>(
-    () =>
-      instances.map((ins) => ({
-        data: ins.url,
-        label: ins.name
-      })),
-    [instances]
-  )
+  useEffect(() => {
+    getToolInfo().then(setToolInfo)
+  }, [])
+
+  async function runYtDlpUpdate() {
+    setUpdating(true)
+    const result = await updateYtDlp()
+    setUpdating(false)
+    setToolInfo((old) => ({
+      deno: old?.deno ?? false,
+      ytDlpVersion: result.version ?? old?.ytDlpVersion ?? null
+    }))
+    toaster.toast({
+      title: result.ok ? t('ytDlpUpdateDone') : t('ytDlpUpdateFailed'),
+      body: result.ok
+        ? result.updated
+          ? t('ytDlpUpdated', { version: result.version ?? '' })
+          : t('ytDlpUpToDate', { version: result.version ?? '' })
+        : t('ytDlpUpdateFailedDetail'),
+      icon: <FaSyncAlt />,
+      duration: 3000
+    })
+  }
 
   const confirmClearCache = () => {
     showModal(
@@ -150,13 +163,12 @@ export default function Index() {
     }
 
     const cached = Object.values(await getFullCache())
-    const resolver = getResolver(settings.useYtDlp)
 
     for (let index = 0; index < cached.length; index++) {
       const element = cached[index]
-      if (element.videoId !== undefined) {
+      if (element.videoId?.length) {
         modal.Update(getProgressModal(index, cached.length))
-        await resolver.downloadAudio({ id: element.videoId })
+        await downloadAudio(element.videoId)
       }
     }
     modal.Close()
@@ -199,46 +211,25 @@ export default function Index() {
         </PanelSectionRow>
         <PanelSectionRow>
           <ToggleField
-            icon={<FaYoutube />}
-            checked={settings.useYtDlp}
-            label={t('useYtDlp')}
-            description={t('useYtDlpDescription')}
+            icon={<FaMusic />}
+            checked={settings.fadeMusic}
+            label={t('fadeMusic')}
+            description={t('fadeMusicDescription')}
             onChange={(newVal: boolean) => {
-              setUseYtDlp(newVal)
+              setFadeMusic(newVal)
             }}
           />
         </PanelSectionRow>
-        {!settings.useYtDlp && (
-          <PanelSectionRow>
-            <DropdownItem
-              disabled={
-                instancesLoading ||
-                !instanceOptions?.length ||
-                settingsIsLoading
-              }
-              label={t('invidiousInstance')}
-              description={t('invidiousInstanceDescription')}
-              menuLabel={t('invidiousInstance')}
-              rgOptions={instanceOptions}
-              selectedOption={
-                instanceOptions.find(
-                  (o) => o.data === settings.invidiousInstance
-                )?.data
-              }
-              onChange={(newVal) => setInvidiousInstance(newVal.data)}
-            />
-          </PanelSectionRow>
-        )}
         <PanelSectionRow>
           <ToggleField
             icon={<FaDownload />}
-            checked={settings.downloadAudio}
-            label={t('downloadAudio')}
-            description={t('downloadAudioDescription')}
+            checked={settings.saveSongs}
+            label={t('saveSongs')}
+            description={t('saveSongsDescription')}
             onChange={(newVal: boolean) => {
-              setDownloadAudio(newVal)
+              setSaveSongs(newVal)
             }}
-          ></ToggleField>
+          />
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem
@@ -259,6 +250,39 @@ export default function Index() {
             onClick={() => confirmRestoreDownloads()}
           >
             {t('restoreDownloads')}
+          </ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
+      <PanelSection title={t('youtubeDownloader')}>
+        <PanelSectionRow>
+          <Field
+            label={t('ytDlpVersion')}
+            description={
+              toolInfo?.deno
+                ? t('denoInstalled')
+                : toolInfo
+                  ? t('denoMissing')
+                  : undefined
+            }
+            bottomSeparator="none"
+          >
+            {toolInfo === undefined ? (
+              <Spinner />
+            ) : (
+              (toolInfo.ytDlpVersion ?? t('ytDlpMissing'))
+            )}
+          </Field>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem
+            label={t('updateYtDlpLabel')}
+            description={t('updateYtDlpDescription')}
+            bottomSeparator="none"
+            layout="below"
+            disabled={updating}
+            onClick={runYtDlpUpdate}
+          >
+            {updating ? <Spinner /> : t('updateYtDlp')}
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
@@ -318,10 +342,30 @@ export default function Index() {
         </PanelSectionRow>
       </PanelSection>
       <PanelSection title={t('extras')}>
-        <PanelSocialButton icon={<SiKofi fill="#FF5E5B" />} url="https://ko-fi.com/OMGDuke">Ko-fi</PanelSocialButton>
-        <PanelSocialButton icon={<SiDiscord fill="#5865F2" />} url="https://deckbrew.xyz/discord">Discord</PanelSocialButton>
-        <PanelSocialButton icon={<SiGithub fill="#f5f5f5" />} url="https://github.com/OMGDuke/SDH-GameThemeMusic/">Github</PanelSocialButton>
-        <PanelSocialButton icon={<SiCrowdin fill="#FFFFFF" />} url="https://crowdin.com/project/sdh-gamethememusic">{t('helpTranslate')}</PanelSocialButton>
+        <PanelSocialButton
+          icon={<SiKofi fill="#FF5E5B" />}
+          url="https://ko-fi.com/OMGDuke"
+        >
+          Ko-fi
+        </PanelSocialButton>
+        <PanelSocialButton
+          icon={<SiDiscord fill="#5865F2" />}
+          url="https://deckbrew.xyz/discord"
+        >
+          Discord
+        </PanelSocialButton>
+        <PanelSocialButton
+          icon={<SiGithub fill="#f5f5f5" />}
+          url="https://github.com/OMGDuke/SDH-GameThemeMusic/"
+        >
+          Github
+        </PanelSocialButton>
+        <PanelSocialButton
+          icon={<SiCrowdin fill="#FFFFFF" />}
+          url="https://crowdin.com/project/sdh-gamethememusic"
+        >
+          {t('helpTranslate')}
+        </PanelSocialButton>
       </PanelSection>
     </div>
   )

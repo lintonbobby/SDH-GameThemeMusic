@@ -1,6 +1,22 @@
 # Game Theme Music
 
-# No longer Maintained.
+> **This is a fork.** The [original plugin](https://github.com/OMGDuke/SDH-GameThemeMusic) is no longer maintained. This fork keeps it working with current Steam and adds a few features.
+
+## What's new in this fork (1.8.0)
+
+- **Works with the current Steam client** — fixes the crash on load ("Cannot convert a Symbol value to a string").
+- **YouTube through yt-dlp only** — Invidious has been removed, since public Invidious servers no longer work reliably.
+- **Faster search** — results appear right away; a song's audio is only fetched when you play or pick it.
+- **Save songs on device** (on by default) — each game's song is saved once, so it starts instantly and keeps working if YouTube changes.
+- **Fade music** (on by default) — music fades in on game pages and out when you leave.
+- **Update yt-dlp button** — one tap in settings updates the YouTube downloader when YouTube changes break it.
+- **Deno for YouTube** — the plugin includes Deno, the JavaScript runtime yt-dlp recommends for YouTube, so fewer songs fail to load.
+
+### Installing
+
+Install the built plugin zip (`Game-Theme-Music-1.8.0.zip`) in Decky under **Settings → Developer → Install Plugin from ZIP File**. Don't use GitHub's green "Download ZIP" button: that's the source code, which Decky can't load.
+
+To build the zip yourself: `pnpm install && pnpm build`, then zip `dist/index.js`, `main.py`, `plugin.json`, `package.json`, `LICENSE` and `README.md` inside a `Game Theme Music` folder.
 
 [![Crowdin](https://badges.crowdin.net/sdh-gamethememusic/localized.svg)](https://crowdin.com/project/sdh-gamethememusic) [![Chat](https://img.shields.io/badge/chat-on%20discord-7289da.svg)](https://deckbrew.xyz/discord)
 

@@ -8,7 +8,7 @@ import {
 import { useEffect, useState } from 'react'
 import { getCache, updateCache } from '../../cache/musicCache'
 
-import { getResolver } from '../../actions/audio'
+import { findAudioForGame, getAudioUrl } from '../../actions/audio'
 import useTranslations from '../../hooks/useTranslations'
 import { useSettings } from '../../hooks/useSettings'
 import { FaVolumeUp } from 'react-icons/fa'
@@ -26,12 +26,13 @@ export default function GameSettings() {
   const [themeVolume, setThemeVolume] = useState(settings.volume)
   const [loading, setLoading] = useState(true)
 
-  const audioPlayer = useAudioPlayer(currentAudio)
+  const audioPlayer = useAudioPlayer(currentAudio, {
+    fade: settings.fadeMusic
+  })
 
   useEffect(() => {
     async function getData() {
       setLoading(true)
-      const resolver = getResolver(settings.useYtDlp)
       const cache = await getCache(parseInt(appid))
       if (typeof cache?.volume === 'number' && isFinite(cache.volume)) {
         setThemeVolume(cache.volume)
@@ -39,13 +40,12 @@ export default function GameSettings() {
         setThemeVolume(settings.volume)
       }
       if (cache?.videoId?.length) {
-        const newAudio = await resolver.getAudioUrlFromVideo({
-          id: cache?.videoId
-        })
-        setCurrentAudio(newAudio)
+        setCurrentAudio(await getAudioUrl(cache.videoId))
       } else {
-        const newAudio = await resolver.getAudio(appName as string)
-        setCurrentAudio(newAudio?.audioUrl)
+        const found = await findAudioForGame(
+          appName?.replace(/(™|®|©)/g, '') as string
+        )
+        setCurrentAudio(found?.audioUrl)
       }
       setLoading(false)
     }

@@ -8,11 +8,7 @@ export default function NoMusic({
   selectNewAudio
 }: {
   selected: boolean
-  selectNewAudio: (audio: {
-    title: string
-    videoId: string
-    audioUrl: string
-  }) => void
+  selectNewAudio: (audio: { title: string; videoId: string }) => void
 }) {
   const t = useTranslations()
   return (
@@ -71,8 +67,7 @@ export default function NoMusic({
               onClick={() =>
                 selectNewAudio({
                   title: '',
-                  videoId: '',
-                  audioUrl: ''
+                  videoId: ''
                 })
               }
             >

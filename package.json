@@ -1,6 +1,6 @@
 {
   "name": "sdh-gamethememusic",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Play theme songs on your game pages",
   "type": "module",
   "scripts": {
@@ -30,6 +30,11 @@
       "name": "yt-dlp",
       "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp",
       "sha256hash": "e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256"
+    },
+    {
+      "name": "deno.zip",
+      "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip",
+      "sha256hash": "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
     }
   ],
   "devDependencies": {

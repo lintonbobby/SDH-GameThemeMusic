@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import useTranslations from '../../hooks/useTranslations'
 import ChangePage from './changePage'
 import AboutPage from './aboutPage'
-import { getResolver } from '../../actions/audio'
+import { searchYouTube } from '../../actions/audio'
 import { YouTubeVideoPreview } from '../../../types/YouTube'
 import GameSettings from './gameSettings'
 import { useSettings } from '../../hooks/useSettings'
@@ -12,7 +12,7 @@ import { useSettings } from '../../hooks/useSettings'
 export default function ChangeTheme() {
   const [currentTab, setCurrentTab] = useState<string>('change-music-tab')
   const t = useTranslations()
-  const { settings, isLoading: settingsLoading } = useSettings()
+  const { isLoading: settingsLoading } = useSettings()
   const { appid } = useParams<{ appid: string }>()
   const appDetails = appStore.GetAppOverviewByGameID(parseInt(appid))
   const appName = appDetails?.display_name?.replace(/(™|®|©)/g, '')
@@ -28,13 +28,15 @@ export default function ChangeTheme() {
     async function getData() {
       setLoadingNum((x) => x + 1)
       setVideos([])
-      const resolver = getResolver(settings.useYtDlp)
-      const res = resolver.getYouTubeSearchResults(searchTerm)
-      for await (const video of res) {
+      for await (const video of searchYouTube(searchTerm)) {
         if (ignore) {
           break
         }
-        setVideos((oldVideos) => [...oldVideos, { isPlaying: false, ...video }])
+        setVideos((oldVideos) =>
+          oldVideos.some((v) => v.id === video.id)
+            ? oldVideos
+            : [...oldVideos, { isPlaying: false, ...video }]
+        )
       }
       setLoadingNum((x) => x - 1)
     }

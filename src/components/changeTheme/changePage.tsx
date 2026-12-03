@@ -1,14 +1,13 @@
 import {
   DialogButton,
   Focusable,
-  ModalRoot,
   PanelSection,
   PanelSectionRow,
   SteamSpinner,
   TextField,
-  showModal,
   useParams
 } from '@decky/ui'
+import { toaster } from '@decky/api'
 import { useEffect, useState } from 'react'
 import { useSettings } from '../../hooks/useSettings'
 import AudioPlayer from './audioPlayer'
@@ -16,7 +15,7 @@ import { getCache, updateCache } from '../../cache/musicCache'
 import useTranslations from '../../hooks/useTranslations'
 import { YouTubeVideoPreview } from '../../../types/YouTube'
 import NoMusic from './noMusic'
-import { getResolver } from '../../actions/audio'
+import { downloadAudio } from '../../actions/audio'
 
 export default function ChangePage({
   customSearch,
@@ -49,27 +48,21 @@ export default function ChangePage({
     getData()
   }, [appid])
 
-  async function selectNewAudio(audio: {
-    title: string
-    videoId: string
-    audioUrl: string
-  }) {
-    if (settings.downloadAudio) {
-      const success = await getResolver(settings.useYtDlp).downloadAudio({
-        id: audio.videoId,
-        url: audio.audioUrl
-      })
-      if (!success) {
-        showModal(
-          <ModalRoot>{t('downloadFailedDetail')}</ModalRoot>,
-          undefined,
-          { strTitle: t('downloadFailed') }
-        )
-        return
-      }
-    }
+  async function selectNewAudio(audio: { title: string; videoId: string }) {
     setSelected(audio.videoId)
-    updateCache(parseInt(appid), { videoId: audio.videoId })
+    await updateCache(parseInt(appid), { videoId: audio.videoId })
+    if (settings.saveSongs && audio.videoId.length) {
+      // Save in the background; it streams until the copy is ready.
+      downloadAudio(audio.videoId).then((saved) => {
+        if (!saved) {
+          toaster.toast({
+            title: t('downloadFailed'),
+            body: t('downloadFailedDetail'),
+            duration: 3000
+          })
+        }
+      })
+    }
   }
 
   return (

@@ -10,7 +10,9 @@ export default function ThemePlayer(): ReactElement {
   const { settings, isLoading: settingsIsLoading } = useSettings()
   const { appid } = useParams<{ appid: string }>()
   const { audio } = useThemeMusic(parseInt(appid))
-  const audioPlayer = useAudioPlayer(audio.audioUrl)
+  const audioPlayer = useAudioPlayer(audio.audioUrl, {
+    fade: settings.fadeMusic
+  })
 
   useEffect(() => {
     async function getData() {
